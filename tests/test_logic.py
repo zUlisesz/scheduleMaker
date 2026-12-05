@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import logic
-from model import Section, load_catalog
+from model import Section, _parse_horario_original, load_catalog
 
 
 def sec(nrc, clave, blocks):
@@ -18,9 +18,25 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(len(cat), 148)
         self.assertEqual(len({s.clave for s in cat}), 33)
         s = next(s for s in cat if s.nrc == "54149")
-        # Mié/Jue 10-12, Sáb 11-12
-        self.assertEqual(s.slots, {(2, 10), (2, 11), (3, 10), (3, 11), (5, 11)})
+        # S 11:00-11:59 | AJ 10:00-11:59 -> Mar/Jue 10-12, Sáb 11-12
+        self.assertEqual(s.slots, {(1, 10), (1, 11), (3, 10), (3, 11), (5, 11)})
         self.assertEqual(s.hours, 5)
+
+        s_mv = next(s for s in cat if s.nrc == "54171")
+        # L 10:00-10:59 | MV 10:00-11:59 -> Lun 10-11, Mié/Vie 10-12
+        self.assertEqual(s_mv.slots, {(0, 10), (2, 10), (2, 11), (4, 10), (4, 11)})
+        self.assertEqual(s_mv.hours, 5)
+
+    def test_parse_horario_original_codes(self):
+        # MV = Miércoles y Viernes; AJ = Martes y Jueves
+        self.assertEqual(
+            _parse_horario_original("L 10:00-10:59 | MV 10:00-11:59"),
+            [(0, 10, 11), (2, 10, 12), (4, 10, 12)],
+        )
+        self.assertEqual(
+            _parse_horario_original("S 11:00-11:59 | AJ 10:00-11:59"),
+            [(1, 10, 12), (3, 10, 12), (5, 11, 12)],
+        )
 
 
 class RulesTest(unittest.TestCase):

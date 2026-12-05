@@ -7,6 +7,7 @@ from pathlib import Path
 
 DAYS = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado"]
 DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
+DAY_CODES = {"L": 0, "A": 1, "M": 2, "J": 3, "V": 4, "S": 5}  # MV: Mié/Vie, AJ: Mar/Jue
 FIRST_HOUR, LAST_HOUR = 8, 17  # filas 08:00 ... 17:00
 
 Slot = tuple[int, int]  # (indice_dia, hora)
@@ -45,15 +46,33 @@ def _parse_range(text: str) -> tuple[int, int]:
     return h_ini, h_fin
 
 
+def _parse_horario_original(text: str) -> list[tuple[int, int, int]]:
+    """Interpreta cadenas como 'L 10:00-10:59 | MV 10:00-11:59' o 'AJ 10:00-11:59'."""
+    blocks: list[tuple[int, int, int]] = []
+    for part in filter(None, (p.strip() for p in text.split("|"))):
+        codes, rng = part.split(None, 1)
+        a, b = _parse_range(rng)
+        for ch in codes.upper():
+            if ch not in DAY_CODES:
+                raise ValueError(f"Código de día desconocido: {ch!r} en {text!r}")
+            blocks.append((DAY_CODES[ch], a, b))
+    blocks.sort()
+    return blocks
+
+
 def load_catalog(path: str | Path = DEFAULT_CSV) -> list[Section]:
     sections: list[Section] = []
     with open(path, encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
-            blocks = []
-            for i, day in enumerate(DAYS):
-                for rng in filter(None, (r.strip() for r in row[day].split("|"))):
-                    a, b = _parse_range(rng)
-                    blocks.append((i, a, b))
+            horario_orig = (row.get("Horario_Original") or "").strip()
+            if horario_orig:
+                blocks = _parse_horario_original(horario_orig)
+            else:
+                blocks = []
+                for i, day in enumerate(DAYS):
+                    for rng in filter(None, (r.strip() for r in row[day].split("|"))):
+                        a, b = _parse_range(rng)
+                        blocks.append((i, a, b))
             sections.append(
                 Section(
                     nrc=row["NRC"].strip(),
