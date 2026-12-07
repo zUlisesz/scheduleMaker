@@ -9,6 +9,10 @@ Aplicación de escritorio hecha con **Flet 1.0.3** para armar y comparar horario
 - Soporte para múltiples horarios (crear, renombrar, cambiar y eliminar).
 - Modo claro y oscuro con persistencia en base de datos.
 
+## Importar horarios desde PDF
+
+Con el botón **Catálogos (PDF)** puedes sumar el PDF de programación académica (tabla NRC / Clave / Materia / Secc / Dias / Hora / Profesor). Cada PDF se **suma** al catálogo existente (útil para añadir optativas después); si un NRC se repite, el PDF más reciente lo reemplaza. Los catálogos viven en tablas nuevas de `horarios.db` y no afectan a tus horarios guardados. El CSV original se carga una sola vez como catálogo inicial.
+
 ## Cómo ejecutar
 
 ### 1. Crear y activar un entorno virtual (opcional, recomendado)
