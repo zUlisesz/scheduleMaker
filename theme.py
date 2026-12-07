@@ -1,11 +1,10 @@
 """Tokens de diseño: paletas clara/oscura, colores por materia y sombras."""
 from __future__ import annotations
 
+import zlib
 from dataclasses import dataclass
 
 import flet as ft
-
-from model import CATALOG_KEYS
 
 ROW_H, GAP, SIDEBAR_W = 58, 6, 330
 
@@ -40,11 +39,11 @@ SECTION_COLORS = [
     ("#FFEDD5", "#9A3412", "#59301A", "#FED7AA"), ("#ECFCCB", "#3F6212", "#3B4D1B", "#D9F99D"),
     ("#F3E8FF", "#6B21A8", "#4A2570", "#E9D5FF"), ("#CFFAFE", "#155E75", "#1B4A58", "#A5F3FC"),
 ]
-_INDEX = {c: i % len(SECTION_COLORS) for i, c in enumerate(CATALOG_KEYS)}
 
 
 def section_colors(clave: str, p: Palette) -> tuple[str, str]:
-    lb, lf, db, df = SECTION_COLORS[_INDEX[clave]]
+    # índice estable: sumar catálogos nuevos no recolorea las materias existentes
+    lb, lf, db, df = SECTION_COLORS[zlib.crc32(clave.encode()) % len(SECTION_COLORS)]
     return (db, df) if p.dark else (lb, lf)
 
 

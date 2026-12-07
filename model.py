@@ -40,10 +40,27 @@ class Section:
 
 
 def _parse_range(text: str) -> tuple[int, int]:
+    """'10:00-11:59' o '1000-1159' -> (10, 12); la hora final es exclusiva."""
     ini, fin = text.strip().split("-")
-    h_ini = int(ini.split(":")[0])
-    h_fin = int(fin.split(":")[0]) + 1  # 11:59 -> termina al inicio de la hora 12
-    return h_ini, h_fin
+    return _hour(ini), _hour(fin) + 1  # 11:59 -> termina al inicio de la hora 12
+
+
+def _hour(text: str) -> int:
+    text = text.strip()
+    return int(text.split(":")[0]) if ":" in text else int(text[:-2] or 0)
+
+
+def parse_blocks(day_codes: str, rng: str) -> list[tuple[int, int, int]]:
+    """Códigos de día ('L', 'MV', 'AJ') + rango horario -> bloques (día, ini, fin)."""
+    a, b = _parse_range(rng)
+    if not 0 <= a < b <= 24:
+        raise ValueError(f"Rango horario inválido: {rng!r}")
+    blocks = []
+    for ch in day_codes.strip().upper():
+        if ch not in DAY_CODES:
+            raise ValueError(f"Código de día desconocido: {ch!r} en {day_codes!r}")
+        blocks.append((DAY_CODES[ch], a, b))
+    return blocks
 
 
 def _parse_horario_original(text: str) -> list[tuple[int, int, int]]:
@@ -51,11 +68,7 @@ def _parse_horario_original(text: str) -> list[tuple[int, int, int]]:
     blocks: list[tuple[int, int, int]] = []
     for part in filter(None, (p.strip() for p in text.split("|"))):
         codes, rng = part.split(None, 1)
-        a, b = _parse_range(rng)
-        for ch in codes.upper():
-            if ch not in DAY_CODES:
-                raise ValueError(f"Código de día desconocido: {ch!r} en {text!r}")
-            blocks.append((DAY_CODES[ch], a, b))
+        blocks += parse_blocks(codes, rng)
     blocks.sort()
     return blocks
 
@@ -86,6 +99,27 @@ def load_catalog(path: str | Path = DEFAULT_CSV) -> list[Section]:
     return sections
 
 
-CATALOG: list[Section] = load_catalog()
-BY_NRC: dict[str, Section] = {s.nrc: s for s in CATALOG}
-CATALOG_KEYS: list[str] = sorted({s.clave for s in CATALOG})
+@dataclass(frozen=True)
+class Catalog:
+    """Conjunto de secciones disponibles (unión de todos los catálogos importados)."""
+
+    sections: tuple[Section, ...] = ()
+
+    @property
+    def by_nrc(self) -> dict[str, Section]:
+        return {s.nrc: s for s in self.sections}
+
+    @property
+    def keys(self) -> list[str]:
+        return sorted({s.clave for s in self.sections})
+
+    @property
+    def hours_range(self) -> tuple[int, int]:
+        """(primera hora, última hora) de la cuadrícula; mínimo 08:00-17:00."""
+        first = min([FIRST_HOUR] + [a for s in self.sections for _, a, _ in s.blocks])
+        last = max([LAST_HOUR] + [b - 1 for s in self.sections for _, _, b in s.blocks])
+        return first, last
+
+    @classmethod
+    def from_sections(cls, sections) -> "Catalog":
+        return cls(tuple(sections))
